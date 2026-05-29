@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: agent-mvp-pg
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agent
+      POSTGRES_DB: agent_mvp
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agent_mvp"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  app:
+    image: ${IMAGE:-ghcr.io/keybor/agent-langgraph:latest}
+    container_name: agent-mvp
+
+    env_file:
+      - .env
+
+    environment:
+      AGENT_MVP_WORKSPACE: /workspace
+      AGENT_MVP_RUNTIME_DIR: /app/.runtime
+      AGENT_MVP_DATABASE_URL: postgresql://agent:agent@postgres:5432/agent_mvp
+      AGENT_MVP_STORE_BACKEND: ${AGENT_MVP_STORE_BACKEND:-postgres}
+      AGENT_MVP_CHECKPOINT_BACKEND: ${AGENT_MVP_CHECKPOINT_BACKEND:-sqlite}
+      AGENT_MVP_CHECKPOINT_DB: /app/.runtime/checkpoints.db
+      DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-http://localhost:8000}
+      AGENT_MVP_APPROVAL_TIMEOUT_MINUTES: ${AGENT_MVP_APPROVAL_TIMEOUT_MINUTES:-30}
+      AGENT_MVP_RUN_LEASE_SECONDS: ${AGENT_MVP_RUN_LEASE_SECONDS:-900}
+      AGENT_MVP_HEARTBEAT_TIMEOUT_SECONDS: ${AGENT_MVP_HEARTBEAT_TIMEOUT_SECONDS:-600}
+      AGENT_MVP_QUEUED_TIMEOUT_MINUTES: ${AGENT_MVP_QUEUED_TIMEOUT_MINUTES:-60}
+      AGENT_MVP_LOG_RETENTION_DAYS: ${AGENT_MVP_LOG_RETENTION_DAYS:-0}
+
+    volumes:
+      - ./workspace:/workspace
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: agent-mvp-ngrok
+
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+
+    command:
+      - "http"
+      - "app:8000"
+      - "--log=stdout"
+
+    depends_on:
+      app:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+volumes:
+  pgdata:
