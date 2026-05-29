@@ -58,10 +58,15 @@ NGROK_AUTHTOKEN=your-ngrok-token
 | `/project list` | 列出所有项目 |
 | `/project use <name>` | 切换当前项目 |
 | `/project new <name>` | 创建新项目 |
-| `/approve continue` | 批准当前阶段继续 |
-| `/approve revise <note>` | 修订当前阶段产出 |
+| `/project import <name>` | 导入已有项目 |
+| `/research import <topic>` | 导入已有研究主题 |
+| `/mode code [name]` | 切换到 code 模式 |
+| `/approve continue` | 批准当前 phase 继续 |
+| `/approve freeze` | 强制冻结并继续执行 |
+| `/approve revise <note>` | 修订当前 phase 产出 |
 | `/approve cancel` | 取消当前 run |
-| `/status` | 查看上下文状态 |
+| `/status` | 查看当前上下文状态 |
+| `/session current` | 查看当前会话 |
 
 ## 飞书 Bot 接入
 
