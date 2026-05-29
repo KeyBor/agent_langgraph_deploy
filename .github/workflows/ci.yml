@@ -1,0 +1,51 @@
+name: Smoke Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * *'  # daily at 6am UTC
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env
+        run: |
+          cat > .env << 'ENVEOF'
+          FEISHU_APP_ID=ci_dummy
+          FEISHU_APP_SECRET=ci_dummy
+          NGROK_AUTHTOKEN=ci_dummy
+          AGENT_MVP_PLANNER_BACKEND=openai_compat
+          AGENT_MVP_REVIEWER_BACKEND=openai_compat
+          AGENT_MVP_IMPLEMENT_BACKEND=claude_cli
+          LLM_API_KEY=ci_dummy_key
+          LLM_BASE_URL=https://api.example.com/v1
+          LLM_MODEL=test-model
+          ANTHROPIC_BASE_URL=https://api.example.com/anthropic
+          ANTHROPIC_MODEL=test-model
+          ANTHROPIC_AUTH_TOKEN=ci_dummy_token
+          ENVEOF
+
+      - name: Pull image and start
+        run: |
+          docker compose pull
+          docker compose up -d
+          timeout 60 bash -c 'until curl -sf http://localhost:8000/health; do sleep 2; done'
+
+      - name: Verify
+        run: |
+          status=$(curl -sf http://localhost:8000/health | head -1)
+          echo "Health: $status"
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs app --tail=50
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
